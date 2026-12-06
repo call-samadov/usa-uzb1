@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CaseCategory {
+  ECONOMIC        // Iqtisodiy ishlar
+  CIVIL           // Fuqarolik ishlari
+  CRIMINAL        // Jinoiy ishlar
+  ADMINISTRATIVE  // Ma'muriy ishlar
+}
+
+enum CaseStatus {
+  DRAFT           // Qoralama
+  PUBLISHED       // Nashr etilgan
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // Hashed with bcryptjs
+  role      String   @default("ADMIN")
+  createdAt DateTime @default(now())
+}
+
+model LegalCase {
+  id                String       @id @default(cuid())
+  slug              String       @unique // SEO uchun (masalan: apple-vs-samsung-2018)
+  title             String       // Keys sarlavhasi (Masalan: Palsgraf v. Long Island Railroad Co.)
+  citation          String?      // AQSH sud iqtibosi (Masalan: 248 N.Y. 339, 162 N.E. 99 (1928))
+  courtName         String       // Sud nomi (Masalan: US Supreme Court, Delaware Court of Chancery)
+  decisionYear      Int          // Qaror chiqarilgan yil
+  category          CaseCategory // Iqtisodiy, Fuqarolik, Jinoiy, Ma'muriy
+  summary           String       @db.Text // Qisqacha mazmuni (Faktlar)
+
+  // Asosiy tahliliy bloklar
+  usAnalysis        String       @db.Text // AQSH huquqi bo'yicha tahlil (Rule, Reasoning, Holding)
+  uzComparison      String       @db.Text // O'zbekiston qonunchiligi bilan qiyosiy tahlil
+  similarities      String[]     // O'xshashliklar ro'yxati (punktlar shaklida)
+  differences       String[]     // Farqlar ro'yxati (punktlar shaklida)
+  uzLegalReferences String[]     // O'zR kodeks va qonun moddalari (Masalan: "O'zR FK 985-modda")
+
+  tags              String[]     // Kalit so'zlar (Masalan: ["Shartnoma", "Delikt", "Precedent"])
+  attachments       String[]     @default([]) // Ixtiyoriy hujjat/rasm URL lari (lokal yoki tashqi storage)
+  status            CaseStatus   @default(DRAFT)
+  views             Int          @default(0)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([category, status])
+  @@index([decisionYear])
+  @@index([status, createdAt])
+}
