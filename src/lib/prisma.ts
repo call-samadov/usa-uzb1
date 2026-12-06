@@ -16,5 +16,15 @@ if (process.env.NODE_ENV !== "production") {
 
 export function isDatabaseConfigured(): boolean {
   const url = process.env.DATABASE_URL?.trim();
-  return Boolean(url && url.length > 0);
+  if (!url) return false;
+
+  // On Vercel serverless, a localhost DATABASE_URL cannot be reached.
+  if (
+    process.env.VERCEL === "1" &&
+    (url.includes("localhost") || url.includes("127.0.0.1"))
+  ) {
+    return false;
+  }
+
+  return url.startsWith("postgres://") || url.startsWith("postgresql://");
 }

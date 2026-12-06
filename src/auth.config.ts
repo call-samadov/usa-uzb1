@@ -1,6 +1,10 @@
 import type { NextAuthConfig } from "next-auth";
 
 export const authConfig = {
+  trustHost: true,
+  secret:
+    process.env.AUTH_SECRET ||
+    "fallback-dev-secret-change-in-production-32-chars",
   pages: {
     signIn: "/admin/login",
   },

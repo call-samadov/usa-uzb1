@@ -1,5 +1,5 @@
 import type { CaseCategory, CaseStatus, LegalCase, Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { SAMPLE_CASES } from "@/lib/sample-cases";
 import { sanitizeHtml } from "@/lib/sanitize";
 import type { CaseInput } from "@/lib/validations/case";
@@ -89,6 +89,10 @@ export async function getPublishedCases(
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.max(1, Math.min(24, filters.pageSize ?? 9));
 
+  if (!isDatabaseConfigured()) {
+    return filterSampleCases(filters);
+  }
+
   try {
     const where: Prisma.LegalCaseWhereInput = {
       status: "PUBLISHED",
@@ -162,6 +166,15 @@ export async function getCategoryCounts(): Promise<{
     ADMINISTRATIVE: 0,
   };
 
+  if (!isDatabaseConfigured()) {
+    for (const item of SAMPLE_CASES) {
+      if (item.status === "PUBLISHED") {
+        counts[item.category] += 1;
+      }
+    }
+    return { counts, usingSampleData: true };
+  }
+
   try {
     const grouped = await prisma.legalCase.groupBy({
       by: ["category"],
@@ -188,6 +201,13 @@ export async function getPublishedCaseBySlug(
   slug: string,
   incrementViews = false
 ): Promise<{ legalCase: LegalCase | null; usingSampleData: boolean }> {
+  if (!isDatabaseConfigured()) {
+    const sample =
+      SAMPLE_CASES.find((c) => c.slug === slug && c.status === "PUBLISHED") ??
+      null;
+    return { legalCase: sample, usingSampleData: true };
+  }
+
   try {
     const found = await prisma.legalCase.findFirst({
       where: { slug, status: "PUBLISHED" },
@@ -218,6 +238,13 @@ export async function getPublishedCaseBySlug(
 export async function getPublishedSlugs(): Promise<
   Array<{ slug: string; updatedAt: Date }>
 > {
+  if (!isDatabaseConfigured()) {
+    return SAMPLE_CASES.filter((c) => c.status === "PUBLISHED").map((c) => ({
+      slug: c.slug,
+      updatedAt: c.updatedAt,
+    }));
+  }
+
   try {
     return await prisma.legalCase.findMany({
       where: { status: "PUBLISHED" },
@@ -233,6 +260,8 @@ export async function getPublishedSlugs(): Promise<
 }
 
 export async function checkDatabaseConnection(): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
+
   try {
     await prisma.$queryRaw`SELECT 1`;
     return true;
@@ -254,6 +283,15 @@ export interface AdminDashboardData {
 }
 
 export async function getAdminDashboardData(): Promise<AdminDashboardData> {
+  if (!isDatabaseConfigured()) {
+    return {
+      dbConnected: false,
+      stats: { total: 0, published: 0, drafts: 0, totalViews: 0 },
+      topCases: [],
+      cases: [],
+    };
+  }
+
   try {
     const [cases, topCases] = await Promise.all([
       prisma.legalCase.findMany({ orderBy: { updatedAt: "desc" } }),

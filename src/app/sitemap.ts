@@ -1,12 +1,11 @@
 import type { MetadataRoute } from "next";
 import { getPublishedSlugs } from "@/lib/cases-service";
+import { getSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "http://localhost:3000";
+  const baseUrl = getSiteUrl();
 
   const slugs = await getPublishedSlugs();
 
